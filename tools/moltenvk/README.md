@@ -18,8 +18,8 @@ No MoltenVK release pins it yet: the fork's last release is that same November 2
 KhronosGroup/MoltenVK 1.4.2 pins SPIRV-Cross `6c09849f` (July 2026). So the pin points at a release
 asset this repository builds: the pinned MoltenVK tag, rebuilt with only
 `ExternalRevisions/SPIRV-Cross_repo_revision` moved to `95fe5ad403`, the deployment target at
-12.0, which Xcode 27 requires, and the two pipeline cache fixes under `patches/` (below). Nothing
-else is patched.
+12.0, which Xcode 27 requires, and the patches under `patches/` (below): two pipeline cache fixes
+and `VK_KHR_cooperative_matrix`. Nothing else is patched.
 
 Move on once a MoltenVK release pins SPIRV-Cross at or after that commit: point `cpmfile.json` back at
 that release. Leave this pre-release asset in place, because a pinned archive is what an older commit
@@ -27,8 +27,8 @@ or branch downloads, and deleting it breaks those builds.
 
 ## Patches
 
-`build-dylib.sh` applies every `patches/*.patch` to the tag, in name order, with `git apply`. Both
-fix how MoltenVK's pipeline cache handles a shader whose MSL Metal does not compile:
+`build-dylib.sh` applies every `patches/*.patch` to the tag, in name order, with `git apply`. The
+first two fix how MoltenVK's pipeline cache handles a shader whose MSL Metal does not compile:
 
 - `0001` leaves such a shader library out of `vkGetPipelineCacheData()`. The tag serializes it with
   the others.
@@ -45,6 +45,29 @@ Without them, one shader Metal rejects poisons the driver pipeline cache file: e
 the file fails, Lichii deletes it (`Driver rejected the Vulkan pipeline cache file`), and the
 pipelines it held are built again. Ocarina of Time does this on an Apple M6 when the shader precache
 is on: two compute programs it builds exceed Metal's bracket nesting limit of 256.
+
+`0003` to `0006` expose `VK_KHR_cooperative_matrix`, which Lichii uses for the guest's HMMA (its
+tensor operations) on Apple GPUs:
+
+- `0003` and `0004` are an earlier revision of KhronosGroup/MoltenVK#2753 (Zain Sharief, open
+  upstream; its head has since added specialization-constant dimensions): the extension, its
+  feature on Apple7 and later GPUs, and three 8x8x8 subgroup shapes (f16, f32, and f16 inputs with
+  an f32 accumulator). The SPIRV-Cross revision above already converts those matrices to MSL
+  `simdgroup_matrix` (KhronosGroup/SPIRV-Cross#2596, #2645, #2736), so SPIRV-Cross is not patched.
+- `0005` turns the feature off where Metal has no MSL 3.1, which SPIRV-Cross needs for them, and
+  takes the extension away wherever the feature is off.
+- `0006` converts a module that declares `CooperativeMatrixKHR` at MSL 3.1, and compiles its library
+  with that language version, while every other module keeps the device's MSL version (this fork
+  defaults to 2.4).
+
+All four are taken unchanged from danieljesus/Ryujinx.MoltenVK `lichii-coopmat`, where they have
+shipped in the `v1.4.1-ryujinx-coopmat` dylibs since 2026-11-21. Drop `0003` and `0004` once a
+MoltenVK release with #2753 is pinned.
+
+`0006` changes MoltenVK's serialized pipeline cache. A dylib without it aborts while reading a cache
+the patched one wrote, instead of rejecting it, so the commit that pins a dylib with or without these
+patches also moves the Vulkan driver pipeline cache to a new file version
+(`VideoCommon::VulkanPipelineCacheVersion`) without carrying the old one over.
 
 KhronosGroup/MoltenVK#2901 (open) compiles cached libraries when they are first used instead, which
 also stops one bad library from failing the load. When the pinned MoltenVK has that:
