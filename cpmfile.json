@@ -180,7 +180,7 @@
         "artifact": "MoltenVK-macOS-95fe5ad4-r651bae27.tar",
         "bundled": true,
         "hash": "1f50308416eefeef189ff50cb8af122c0b46175106558fad487c4b069e2577b303998c43bc6a0d9d1a53f2641a4c0f877a4c477f854f307db1102fdc6612e7f0",
-        "repo": "tvc97/Lichii",
+        "repo": "tvc97/Lichii-MacOS",
         "version": "moltenvk-1.4.1-ryujinx-spirvcross-95fe5ad4-r651bae27"
     },
     "nlohmann": {
