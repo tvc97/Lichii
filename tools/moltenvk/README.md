@@ -46,7 +46,7 @@ the file fails, Lichii deletes it (`Driver rejected the Vulkan pipeline cache fi
 pipelines it held are built again. Ocarina of Time does this on an Apple M6 when the shader precache
 is on: two compute programs it builds exceed Metal's bracket nesting limit of 256.
 
-`0003` to `0006` expose `VK_KHR_cooperative_matrix`, which Lichii uses for the guest's HMMA (its
+`0003` to `0007` expose `VK_KHR_cooperative_matrix`, which Lichii uses for the guest's HMMA (its
 tensor operations) on Apple GPUs:
 
 - `0003` and `0004` are an earlier revision of KhronosGroup/MoltenVK#2753 (Zain Sharief, open
@@ -60,9 +60,14 @@ tensor operations) on Apple GPUs:
   with that language version, while every other module keeps the device's MSL version (this fork
   defaults to 2.4).
 
-All four are taken unchanged from danieljesus/Ryujinx.MoltenVK `lichii-coopmat`, where they have
-shipped in the `v1.4.1-ryujinx-coopmat` dylibs since 2026-11-21. Drop `0003` and `0004` once a
-MoltenVK release with #2753 is pinned.
+- `0007` reports `cooperativeMatrixRobustBufferAccess` as unsupported and checks both members of the
+  feature struct at `vkCreateDevice()`, so asking for it fails with `VK_ERROR_FEATURE_NOT_PRESENT`.
+  The port left the member as the application passed it and checked only the first one.
+
+`0003` to `0006` are taken unchanged from danieljesus/Ryujinx.MoltenVK `lichii-coopmat`, where they
+have shipped in the `v1.4.1-ryujinx-coopmat` dylibs since 2026-11-21; `0007` is a fix of ours on top.
+Drop `0003`, `0004` and `0007` once a MoltenVK release with #2753 (and an equivalent of `0007`) is
+pinned.
 
 `0006` changes MoltenVK's serialized pipeline cache. A dylib without it aborts while reading a cache
 the patched one wrote, instead of rejecting it, so the commit that pins a dylib with or without these
