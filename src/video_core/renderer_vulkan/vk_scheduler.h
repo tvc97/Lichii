@@ -289,6 +289,8 @@ public:
     }
     /// Counts a flush skipped because nothing was recorded (GPU profile).
     static void CountSkippedFlush();
+    /// Counts a buffer copy recorded into the frame's command buffer, by site (GPU profile).
+    static void CountCopy(std::source_location location = std::source_location::current());
 
     /// Whether the recording thread submitted `tick` within 20 ms.
     [[nodiscard]] bool WaitForSubmission(u64 tick) const {
