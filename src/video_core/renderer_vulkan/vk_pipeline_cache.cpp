@@ -1397,9 +1397,18 @@ void PipelineCache::LoadDiskResources(u64 title_id, std::stop_token stop_loading
     if (use_vulkan_pipeline_cache) {
         vulkan_pipeline_cache_filename =
             VideoCommon::VersionedPipelineCachePath(base_dir, "vulkan_pipelines", CACHE_VERSION);
-        if (VideoCommon::CarryOverPipelineCache(
-                base_dir, "vulkan_pipelines", VULKAN_CACHE_MAGIC_NUMBER,
-                VideoCommon::CompatibleVulkanPipelineCacheVersions, CACHE_VERSION)
+        // MoltenVK with the cooperative matrix patches (tools/moltenvk/patches) writes another
+        // driver cache format, which a stock MoltenVK crashes on instead of rejecting: version 55
+        // keeps the files apart, and macOS starts its driver cache over rather than reading one.
+#ifdef __APPLE__
+        const std::span<const u32> driver_cache_versions{};
+#else
+        const std::span<const u32> driver_cache_versions{
+            VideoCommon::CompatibleVulkanPipelineCacheVersions};
+#endif
+        if (VideoCommon::CarryOverPipelineCache(base_dir, "vulkan_pipelines",
+                                                VULKAN_CACHE_MAGIC_NUMBER, driver_cache_versions,
+                                                CACHE_VERSION)
                 .failed) {
             LOG_WARNING(Render_Vulkan,
                         "Couldn't copy the older driver pipeline cache; this one starts empty");
