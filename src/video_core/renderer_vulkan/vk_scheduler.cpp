@@ -48,7 +48,7 @@ std::mutex g_profile_end_mutex;
 /// By kind (render pass ends, submits, in-frame copies), then by recording site.
 std::map<std::string_view, std::map<std::string, u64>> g_profile_ends;
 
-void CountProfileSite(std::string_view kind, const char* file, u32 line) {
+void CountProfileSite(std::string_view kind, const char* file, u32 line, u64 amount = 1) {
     if (!VideoCommon::Nx2Profile::Enabled()) {
         return;
     }
@@ -57,7 +57,7 @@ void CountProfileSite(std::string_view kind, const char* file, u32 line) {
         name.remove_prefix(slash + 1);
     }
     std::scoped_lock lock{g_profile_end_mutex};
-    ++g_profile_ends[kind][fmt::format("{}:{}", name, line)];
+    g_profile_ends[kind][fmt::format("{}:{}", name, line)] += amount;
 }
 
 void CountRenderPassEnd(const char* file, u32 line) {
@@ -223,8 +223,12 @@ u64 Scheduler::Flush(VkSemaphore signal_semaphore, VkSemaphore wait_semaphore,
     return signal_value;
 }
 
-void Scheduler::CountCopy(std::source_location location) {
-    CountProfileSite("In-frame copies", location.file_name(), location.line());
+void Scheduler::CountCopy(u64 copies, std::source_location location) {
+    CountProfileSite("In-frame copies", location.file_name(), location.line(), copies);
+}
+
+void Scheduler::CountBatchedUpload(std::source_location location) {
+    CountProfileSite("Batched uploads", location.file_name(), location.line());
 }
 
 void Scheduler::CountSkippedFlush() {
@@ -430,7 +434,9 @@ void Scheduler::RecordUpload(VkBuffer src, VkBuffer dst, std::span<const VkBuffe
     }
 }
 
-void Scheduler::FlushUploads() {
+void Scheduler::FlushUploads(std::source_location location) {
+    // A batch is recorded at the first command after its uploads: on MoltenVK one blit encoder.
+    CountProfileSite("Upload batches recorded before", location.file_name(), location.line());
     // Copy the vectors so the recording thread retains their capacity while the worker uses them.
     auto command = [copies = upload_batch->copies, groups = upload_batch->groups](
                        vk::CommandBuffer cmdbuf) { UploadBatch::Record(cmdbuf, copies, groups); };

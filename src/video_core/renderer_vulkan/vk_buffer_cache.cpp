@@ -695,10 +695,14 @@ void BufferCacheRuntime::CopyBuffer(VkBuffer dst_buffer, VkBuffer src_buffer,
         return;
     }
     arena.OutsideRenderPass(location);
-    Scheduler::CountCopy(location);
     // Only in-order stream uploads share barriers. Dedicated staging buffers retain their normal
     // recording path and tick-based reuse.
     const bool batched = barrier && stream && !vk_copies.empty();
+    if (batched) {
+        Scheduler::CountBatchedUpload(location);
+    } else {
+        Scheduler::CountCopy(1, location);
+    }
     arena.Copy(src_buffer, dst_buffer, span,
                batched ? BufferArena::CopyMode::Batched : BufferArena::CopyMode::Plain, barrier);
 }
