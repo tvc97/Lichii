@@ -1804,7 +1804,7 @@ bool GraphicsPipeline::ConfigureDraw(const RescalingPushConstant& rescaling,
     if (mesh_emulation) {
         // The mesh program runs as a compute dispatch outside the render pass and writes the
         // triangles the draw then reads; both use the descriptor set committed here.
-        scheduler.RequestOutsideRenderPassOperationContext();
+        scheduler.RequestOutsideRenderPassForNonDraws();
         if (!IsBuilt()) {
             scheduler.Record([this](vk::CommandBuffer) {
                 const VideoCommon::Nx2Profile::Scope scope{
@@ -1936,7 +1936,7 @@ bool GraphicsPipeline::ConfigureDraw(const RescalingPushConstant& rescaling,
         });
     }
     const u64 render_pass = deferred != nullptr ? scheduler.RenderPassSerial() : 0;
-    scheduler.RequestRenderpass(texture_cache.GetFramebuffer());
+    scheduler.RequestGuestRenderpass(texture_cache.GetFramebuffer());
     // The render target update above can finish a tick, so the views this draw binds are stamped
     // for the tick it records in.
     guest_descriptor_queue.RestampTexelViews(buffer_cache.runtime.Arena().Now());

@@ -262,7 +262,7 @@ void Nx2ListSlots::RecordCopies(VkBuffer src, VkBuffer dst, std::span<const VkBu
         .srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT,
         .dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT,
     };
-    scheduler.RequestOutsideRenderPassOperationContext();
+    scheduler.RequestOutsideRenderPassForNonDraws();
     Scheduler::CountCopy();
     scheduler.Record([src, dst, list = std::vector<VkBufferCopy>(regions.begin(), regions.end())](
                          vk::CommandBuffer cmdbuf) {

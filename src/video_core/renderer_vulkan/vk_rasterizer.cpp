@@ -3144,7 +3144,7 @@ void RasterizerVulkan::ClearImpl(Maxwell& regs, u32 layer_count) {
                                  !scheduler.IsRenderPassActive() &&
                                  (!use_color || color_full_channels) && ds_deferrable;
     if (!can_defer_clear) {
-        scheduler.RequestRenderpass(framebuffer);
+        scheduler.RequestGuestRenderpass(framebuffer);
     }
 
     query_cache.NotifySegment(true);
@@ -3445,7 +3445,7 @@ void RasterizerVulkan::PlayUnlentDispatch(UnlentDispatch& dispatch) {
         split.NoteUnlentDispatchFailed();
         return;
     }
-    scheduler.RequestOutsideRenderPassOperationContext();
+    scheduler.RequestOutsideRenderPassForNonDraws();
     scheduler.NoteComputeWrites();
     if (!direct) {
         VkBuffer buffer = dispatch.indirect_buffer;
@@ -3686,7 +3686,7 @@ void RasterizerVulkan::DispatchCompute() {
     if (dim[0] > max_dim[0] || dim[1] > max_dim[1] || dim[2] > max_dim[2]) {
         return;
     }
-    scheduler.RequestOutsideRenderPassOperationContext();
+    scheduler.RequestOutsideRenderPassForNonDraws();
     scheduler.NoteComputeWrites();
     const bool barrier_recorded = can_replace || marking_effects;
     if (barrier_recorded) {
@@ -4981,7 +4981,7 @@ void RasterizerVulkan::WaitForIdle() {
         fence_manager.SignalOrdering();
         return;
     }
-    scheduler.RequestOutsideRenderPassOperationContext();
+    scheduler.RequestOutsideRenderPassForNonDraws();
     scheduler.Record([flags](vk::CommandBuffer cmdbuf) {
         // Later work waits for the earlier work and sees its writes.
         static constexpr VkMemoryBarrier WFI_BARRIER{

@@ -146,6 +146,11 @@ public:
     void RequestRenderpass(const Framebuffer* framebuffer,
                            std::source_location location = std::source_location::current());
 
+    /// Requests to begin a render pass of guest draws or clears, which a running samples query
+    /// may count.
+    void RequestGuestRenderpass(const Framebuffer* framebuffer,
+                                std::source_location location = std::source_location::current());
+
     /// Defers a full-attachment color clear so it becomes the next render pass.
     bool DeferColorClear(const Framebuffer* framebuffer, u32 rt_slot, const VkClearValue& value);
 
@@ -158,6 +163,11 @@ public:
     /// Requests the current execution context to be able to execute operations only allowed outside
     /// of a renderpass.
     void RequestOutsideRenderPassOperationContext(
+        std::source_location location = std::source_location::current());
+
+    /// The same for copies and dispatches, which draw nothing: a running samples query may stay
+    /// on across them.
+    void RequestOutsideRenderPassForNonDraws(
         std::source_location location = std::source_location::current());
 
     void DeferFragmentBarrier() {
@@ -553,6 +563,8 @@ private:
 
     void EndRenderPass();
 
+    void PauseSamplesQuery();
+
     void AcquireNewChunk();
 
     static void JoinActiveRecorders(std::source_location site);
@@ -565,6 +577,11 @@ private:
     std::unique_ptr<MasterSemaphore> master_semaphore;
     FragmentBarrierState fragment_barrier;
     bool render_pass_has_stores{};
+    /// MoltenVK: the samples query stays on across the end of a render pass, until a pass or
+    /// operation that isn't the guest's. Metal adds an accumulation encoder after each render
+    /// pass in which an occlusion query ended.
+    bool samples_span_passes{};
+    bool guest_pass_request{};
     bool compute_writes_pending{};
     bool graphics_pipeline_missing{};
     u64 render_pass_serial{};

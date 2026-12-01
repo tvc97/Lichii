@@ -125,6 +125,7 @@ Scheduler::Scheduler(const Device& device_, StateTracker& state_tracker_)
       master_semaphore{std::make_unique<MasterSemaphore>(device)},
       command_pool{std::make_unique<CommandPool>(*master_semaphore, device)},
       upload_batch{std::make_unique<UploadBatch>()} {
+    samples_span_passes = device.IsMoltenVK();
 
     // The submission timestamps also feed the performance overlay's GPU %, so they exist
     // without EDEN_DKB_FRAME_TRACE; nothing is written to them until a sample is asked for.
@@ -568,8 +569,19 @@ void Scheduler::FlushDeferredClear() {
     EndRenderPass();
 }
 
+void Scheduler::RequestGuestRenderpass(const Framebuffer* framebuffer,
+                                       std::source_location location) {
+    guest_pass_request = true;
+    RequestRenderpass(framebuffer, location);
+    guest_pass_request = false;
+}
+
 void Scheduler::RequestRenderpass(const Framebuffer* framebuffer, std::source_location location) {
     JoinRecorders();
+    if (samples_span_passes && !guest_pass_request) {
+        // A helper pass (blits, conversions) must not count into the guest's query.
+        PauseSamplesQuery();
+    }
     if (deferred_clear.framebuffer == framebuffer) {
         RealizeDeferredClear();
         return;
@@ -599,10 +611,28 @@ void Scheduler::RequestRenderpass(const Framebuffer* framebuffer, std::source_lo
 
 void Scheduler::RequestOutsideRenderPassOperationContext(std::source_location location) {
     JoinRecorders();
+    if (samples_span_passes) {
+        // The caller may record a render pass of its own.
+        PauseSamplesQuery();
+    }
     if (state.renderpass) {
         CountRenderPassEnd(location.file_name(), location.line());
     }
     EndRenderPass();
+}
+
+void Scheduler::RequestOutsideRenderPassForNonDraws(std::source_location location) {
+    JoinRecorders();
+    if (state.renderpass) {
+        CountRenderPassEnd(location.file_name(), location.line());
+    }
+    EndRenderPass();
+}
+
+void Scheduler::PauseSamplesQuery() {
+    if (query_cache) {
+        query_cache->CounterEnable(VideoCommon::QueryType::ZPassPixelCount64, false);
+    }
 }
 
 bool Scheduler::UpdateGraphicsPipeline(GraphicsPipeline* pipeline) {
@@ -1344,7 +1374,9 @@ void Scheduler::EndRenderPass()
             GPU::Logging::GPULogger::GetInstance().LogRenderPassEnd();
         }
 
-        query_cache->CounterEnable(VideoCommon::QueryType::ZPassPixelCount64, false);
+        if (!samples_span_passes) {
+            query_cache->CounterEnable(VideoCommon::QueryType::ZPassPixelCount64, false);
+        }
         query_cache->NotifySegment(false);
 
         Record([this, render_area = state.render_area, num_images = num_renderpass_images,

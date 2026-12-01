@@ -300,7 +300,7 @@ BufferArena::ImmediateScope::ImmediateScope(BufferArena& arena) noexcept : enabl
 }
 
 void BufferArena::Exec(const OutsideBody& body, std::span<const u8>) {
-    scheduler.RequestOutsideRenderPassOperationContext(body.location);
+    scheduler.RequestOutsideRenderPassForNonDraws(body.location);
 }
 
 void BufferArena::Exec(const CopyBody& body, std::span<const VkBufferCopy> span) {
