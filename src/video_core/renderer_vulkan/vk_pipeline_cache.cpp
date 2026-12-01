@@ -738,11 +738,15 @@ PipelineCache::PipelineCache(Tegra::MaxwellDeviceMemoryManager& device_memory_,
     if (profile.support_cooperative_hmma_16x16x16) {
         LOG_INFO(Render_Vulkan, "Guest tensor operations run on 16x16x16 cooperative matrices");
     }
+    profile.support_cooperative_hmma_8x8x8 =
+        !profile.support_cooperative_hmma && !profile.support_cooperative_hmma_16x16x16 &&
+        device.IsCooperativeHmma8x8x8Supported() && TestCooperativeHmmaTiles(device);
     // Ocarina's output network (145 HMMAs a thread): 47 ms a dispatch on an M4 Pro through
     // shuffles, 8 ms through shared memory.
     profile.software_hmma_through_shared_memory = device.IsMoltenVK() &&
                                                   !profile.support_cooperative_hmma &&
-                                                  !profile.support_cooperative_hmma_16x16x16;
+                                                  !profile.support_cooperative_hmma_16x16x16 &&
+                                                  !profile.support_cooperative_hmma_8x8x8;
     if (profile.software_hmma_through_shared_memory) {
         LOG_INFO(Render_Vulkan, "Software guest tensor operations read shared memory");
     }
