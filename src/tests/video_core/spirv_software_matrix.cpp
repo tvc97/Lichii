@@ -1088,21 +1088,24 @@ TEST_CASE("Staged software HMMA keeps the shuffles where its barriers could miss
     REQUIRE(Instructions(code, 224).empty());      // OpControlBarrier
 }
 
-TEST_CASE("Staged software HMMA asks for maximal reconvergence where the device has it",
+TEST_CASE("Staged and tile HMMA ask for maximal reconvergence where the device has it",
           "[video_core][tensor][ampere]") {
     const auto maximally_reconverges = [](const std::vector<u32>& code) {
         return std::ranges::any_of(Instructions(code, 16), [](const auto& words) { // OpExecutionMode
             return words.size() == 2 && words[1] == 6023; // MaximallyReconvergesKHR
         });
     };
-    for (const bool staged : {false, true}) {
+    enum class Path { Shuffles, Staged, Tiles };
+    for (const Path path : {Path::Shuffles, Path::Staged, Path::Tiles}) {
         for (const bool supported : {false, true}) {
-            CAPTURE(staged, supported);
+            CAPTURE(static_cast<int>(path), supported);
             TensorProgram fixture{1, 16};
-            fixture.profile.software_hmma_through_shared_memory = staged;
+            fixture.profile.software_hmma_through_shared_memory = path == Path::Staged;
+            fixture.profile.support_cooperative_hmma_8x8x8 = path == Path::Tiles;
             fixture.profile.support_maximal_reconvergence = supported;
             const auto code = fixture.Emit();
-            CHECK(maximally_reconverges(code) == (staged && supported));
+            REQUIRE(HasCapability(code, CAPABILITY_COOPERATIVE_MATRIX) == (path == Path::Tiles));
+            CHECK(maximally_reconverges(code) == (path != Path::Shuffles && supported));
         }
     }
 }
